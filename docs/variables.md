@@ -95,6 +95,25 @@ ICEBERG_CATALOG_URI=https://catalog.example.com
 ICEBERG_TOKEN=your-catalog-token
 ICEBERG_WAREHOUSE=s3://my-datalake/warehouse
 
+ICEBERG_CATALOG_URI=https://catalog.example.com
+ICEBERG_TOKEN=your-catalog-token
+ICEBERG_WAREHOUSE=s3://my-datalake/warehouse
+
 # AI Agent
 OPENAI_API_KEY=sk-...
+```
+
+
+```
+
+from iceframe import IceFrame
+from iceframe.agent.core import IceFrameAgent
+config = {
+	"uri": "http://localhost:8181/",
+	"type": "rest",
+    "token": "",
+	"warehouse": "s3://warehouse"
+}
+ice = IceFrame(config)
+
 ```

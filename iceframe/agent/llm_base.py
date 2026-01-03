@@ -10,11 +10,12 @@ import os
 @dataclass
 class LLMConfig:
     """Configuration for LLM providers"""
-    provider: str  # "openai", "anthropic", "gemini"
+    provider: str  # "openai", "anthropic", "gemini", "local"
     model: str
     api_key: Optional[str] = None
     temperature: float = 0.7
     max_tokens: int = 2000
+    host: Optional[str] = None  # For local models
 
 class BaseLLM(ABC):
     """Abstract base class for LLM providers"""
@@ -48,34 +49,44 @@ def detect_llm_from_env() -> LLMConfig:
     Priority: ICEFRAME_LLM_PROVIDER > API keys detection
     
     Environment variables:
-        ICEFRAME_LLM_PROVIDER: "openai", "anthropic", or "gemini"
+        ICEFRAME_LLM_PROVIDER: "openai", "anthropic", "gemini", "local"
         ICEFRAME_LLM_MODEL: Model name (optional, uses defaults)
         OPENAI_API_KEY: OpenAI API key
         ANTHROPIC_API_KEY: Anthropic API key
         GOOGLE_API_KEY or GEMINI_API_KEY: Google Gemini API key
+        OLLAMA_HOST: Host URL for Ollama API (default: http://localhost:11434)
     """
     provider = os.getenv("ICEFRAME_LLM_PROVIDER", "").lower()
     model = os.getenv("ICEFRAME_LLM_MODEL")
     
     # If provider explicitly set
-    if provider in ["openai", "anthropic", "gemini"]:
+    if provider in ["openai", "anthropic", "gemini", "local"]:
         if provider == "openai":
             api_key = os.getenv("OPENAI_API_KEY")
             default_model = "gpt-4"
         elif provider == "anthropic":
             api_key = os.getenv("ANTHROPIC_API_KEY")
             default_model = "claude-3-5-sonnet-20241022"
-        else:  # gemini
+        elif provider == "gemini":
             api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
             default_model = "gemini-2.0-flash-exp"
-            
+        else:  # local
+            # For local, we don't need an API key, but we need the host
+            host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+            return LLMConfig(
+                provider="local",
+                model=model or "llama2",  # Default model for local
+                api_key=None,  # Not used for local
+                host=host  # We might want to store the host in the config?
+            )
+
         return LLMConfig(
             provider=provider,
             model=model or default_model,
             api_key=api_key
         )
     
-    # Auto-detect from API keys
+    # Auto-detect from API keys (for openai, anthropic, gemini)
     if os.getenv("OPENAI_API_KEY"):
         return LLMConfig(
             provider="openai",
@@ -121,5 +132,8 @@ def create_llm(config: Optional[LLMConfig] = None) -> BaseLLM:
     elif config.provider == "gemini":
         from iceframe.agent.llm_gemini import GeminiLLM
         return GeminiLLM(config)
+    elif config.provider == "local":
+        from iceframe.agent.llm_local import LocalLLM
+        return LocalLLM
     else:
         raise ValueError(f"Unknown LLM provider: {config.provider}")

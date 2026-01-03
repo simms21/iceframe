@@ -18,6 +18,15 @@ The CLI uses environment variables for configuration. You can set them in your s
 export ICEBERG_CATALOG_URI="https://catalog.example.com"
 export ICEBERG_CATALOG_TOKEN="your_token"
 export ICEBERG_WAREHOUSE="s3://bucket/warehouse"
+
+export OLLAMA_HOST=http://localhost:11434/
+export ICEFRAME_LLM_PROVIDER=local
+export ICEFRAME_LLM_MODEL=llama3.2
+export ICEBERG_CATALOG_URI=http://localhost:8181/
+export AWS_ACCESS_KEY_ID=admin
+export AWS_SECRET_ACCESS_KEY=password
+export AWS_REGION=us-east-1
+export AWS_ENDPOINT_URL=http://localhost:9000
 ```
 
 ## Commands

@@ -75,38 +75,66 @@ Be helpful, accurate, and educational."""
         response = self.llm.chat(messages, tools=self.tools)
         
         # Handle tool calls
-        if "tool_calls" in response:
+        tool_calls = response.get("tool_calls", [])
+        if tool_calls:
             tool_results = []
-            for tool_call in response["tool_calls"]:
-                result = self._execute_tool(tool_call["name"], json.loads(tool_call["arguments"]))
+            
+            for tool_call in tool_calls:
+                # Extract function name and arguments
+                # Handle both nested and flat structures
+                if "function" in tool_call:
+                    function_name = tool_call["function"]["name"]
+                    function_args = tool_call["function"]["arguments"]
+                else:
+                    function_name = tool_call["name"]
+                    function_args = tool_call["arguments"]
+                
+                # Parse arguments if they're a string
+                if isinstance(function_args, str):
+                    try:
+                        function_args = json.loads(function_args)
+                    except json.JSONDecodeError as e:
+                        print(f"Failed to parse arguments: {function_args}")
+                        print(f"Error: {e}")
+                        function_args = {}
+                elif not isinstance(function_args, dict):
+                    print(f"Unexpected arguments type: {type(function_args)}")
+                    function_args = {}
+                
+                # Execute the tool
+                result = self._execute_tool(function_name, function_args)
+                
                 tool_results.append({
-                    "tool_call_id": tool_call["id"],
-                    "name": tool_call["name"],
+                    "tool_call_id": tool_call.get("id", ""),
+                    "name": function_name,
                     "result": result
                 })
             
-            # Add tool results to conversation
+            # Add assistant's tool call message to conversation
             self.conversation_history.append({
                 "role": "assistant",
-                "content": response.get("content", ""),
-                "tool_calls": response["tool_calls"]
+                "content": response.get("content") or "",
+                "tool_calls": tool_calls
             })
             
+            # Add tool results to conversation
             for tr in tool_results:
                 self.conversation_history.append({
                     "role": "tool",
-                    "content": str(tr["result"]),
-                    "tool_call_id": tr["tool_call_id"]
+                    "content": json.dumps(tr["result"]) if isinstance(tr["result"], dict) else str(tr["result"]),
+                    "tool_call_id": tr["tool_call_id"],
+                    "name": tr["name"]
                 })
             
-            # Get final response
+            # Get final response from LLM after tool execution
             messages = [{"role": "system", "content": self.system_prompt}] + self.conversation_history
             final_response = self.llm.chat(messages)
-            assistant_message = final_response["content"]
+            assistant_message = final_response.get("content", "")
         else:
-            assistant_message = response["content"]
+            # No tool calls, use the content directly
+            assistant_message = response.get("content", "")
         
-        # Add assistant response to history
+        # Add final assistant response to history
         self.conversation_history.append({
             "role": "assistant",
             "content": assistant_message
@@ -116,6 +144,9 @@ Be helpful, accurate, and educational."""
         
     def _execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> Any:
         """Execute a tool and return the result"""
+        print(f"Executing tool: {tool_name}")
+        print(f"Arguments: {arguments}")
+        
         try:
             if tool_name == "list_tables":
                 namespace = arguments.get("namespace", "default")
@@ -174,6 +205,9 @@ ice = IceFrame(config)
                 return {"error": f"Unknown tool: {tool_name}"}
                 
         except Exception as e:
+            print(f"Tool execution error: {str(e)}")
+            import traceback
+            traceback.print_exc()
             return {"error": str(e)}
             
     def reset_conversation(self):
